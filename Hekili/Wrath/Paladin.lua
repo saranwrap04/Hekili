@@ -506,7 +506,7 @@ spec:RegisterAuras( {
         id = 31801,
         duration = 1800,
         max_stack = 1,
-        copy = { 348704, "seal_of_corruption" }
+        copy = { 53736, 348704, "seal_of_corruption" }
     },
     -- Melee attacks have a chance to restore mana.
     seal_of_wisdom = {
@@ -1863,7 +1863,7 @@ spec:RegisterAbilities( {
     },
 
     seal_of_corruption = {
-        id = 348704,
+        id = 53736,     -- 3.3.5 (Horde)
         cast = 0,
         cooldown = 0,
         gcd = "spell",

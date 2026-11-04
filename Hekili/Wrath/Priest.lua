@@ -2,6 +2,7 @@ setfenv( 1, select( 2, ... ).CompatEnv ) -- WoW 3.3.5a API layer (Compat.lua)
 if UnitClassBase( 'player' ) ~= 'PRIEST' then return end
 
 local addon, ns = ...
+local DP_IDS = { [2944] = true, [19276] = true, [19277] = true, [19278] = true, [19279] = true, [19280] = true, [25467] = true, [48299] = true, [48300] = true }
 local Hekili = _G.Hekili
 local class, state = Hekili.Class, Hekili.State
 
@@ -145,6 +146,28 @@ spec:RegisterAuras( {
         max_stack = 1,
 
         generate = function ( t )
+            -- the real debuff on the target first: the dot count from the combat log
+            -- can miss it (training dummies, a target picked up after the cast)
+            if UnitExists( "target" ) then
+                local name, count, duration, expirationTime
+                for i = 1, 40 do
+                    local n, _, c, _, d, e, caster, _, _, id = UnitDebuff( "target", i )
+                    if not n then break end
+                    if DP_IDS[ id ] and ( caster == "player" or caster == "pet" ) then
+                        name, count, duration, expirationTime = n, c, d, e
+                        break
+                    end
+                end
+                if name and expirationTime and expirationTime > 0 then
+                    t.count = ( count and count > 0 ) and count or 1
+                    t.expires = expirationTime
+                    t.applied = expirationTime - ( duration or 24 )
+                    t.duration = duration or 24
+                    t.caster = "player"
+                    return
+                end
+            end
+
             local applied = action.devouring_plague.lastCast
 
             if active_dot.devouring_plague == 0 then

@@ -1,4 +1,4 @@
-HEKILI for WoW 3.3.5a - version 3.3.5-1.2.7
+HEKILI for WoW 3.3.5a - version 3.3.5-1.2.13
 Your next ability, on screen, for every class. Backport by Saranwrap.
 
 I am not the original author of this addon. Hekili is made by Hekili and its contributors
@@ -50,8 +50,8 @@ THE DISPLAYS
                Right of Primary.
   Interrupts / Defensives   only when set to show separately in Toggles.
 
-  Each icon shows its keybind (1, S2 = Shift-2, CF = Ctrl-F...). Default bars, ElvUI,
-  Bartender4 and Dominos are read, macros included. Messages such as "Cooldowns ON" appear
+  Each icon shows its keybind (1, S2 = Shift-2, CF = Ctrl-F...). Default action
+  bars and the common bar addons are read, macros included. Messages such as "Cooldowns ON" appear
   at the top of the screen.
 
   MOVING THEM
@@ -95,8 +95,8 @@ NOTES FOR 3.3.5
   - Boss fights are detected from the boss frames.
   - Shaman weapon imbues are read from the weapon tooltip (English client).
   - Shaman options (/hek > Shaman, or the minimap button menu): Chain Lightning on one
-    enemy (on), Thunderstorm (off) and Fire Nova (on). Without its glyph, Thunderstorm
-    knocks enemies back.
+    enemy (on), Thunderstorm (off), Fire Nova (on) and Magma Totem (on). Without its glyph,
+    Thunderstorm knocks enemies back. Unchecking Magma Totem stops it from being recommended.
   - Retail-only options (covenants, nameplate detection, SpellFlash) are hidden.
 
   Settings are saved in WTF\Account\<ACCOUNT>\SavedVariables\Hekili.lua
@@ -111,4 +111,4 @@ CREDITS
   Hekili and the Hekili contributors: the addon, its engine and all class priorities.
   Libraries: Ace3, LibStub, CallbackHandler, LibSharedMedia, LibDBIcon, LibDataBroker,
   LibDualSpec, LibRangeCheck, LibSpellRange, LibCustomGlow, LibCompress, LibDeflate,
-  LibTranslit, LibChatAnims (3.3.5 versions from the WeakAuras WotLK and ElvUI WotLK backports).
+  LibTranslit, LibChatAnims (3.3.5 versions).

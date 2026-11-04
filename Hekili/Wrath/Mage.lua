@@ -1421,7 +1421,7 @@ spec:RegisterAuras( {
     },
     -- Deals Fire damage every $t1 sec.
     ignite = {
-        id = 413841,
+        id = 12654,     -- 3.3.5 (413841 is a later version of the spell)
         duration = 4,
         tick_time = 2,
         max_stack = 1,

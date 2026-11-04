@@ -1025,6 +1025,11 @@ do
             return default
         end
 
+        -- a training dummy never dies: no "about to die" shortcuts on it
+        if ns.IsTrainingDummy and ns.IsTrainingDummy( not isGUID and unit or nil, guid ) then
+            return FOREVER
+        end
+
         local enemy = db[guid]
         if not enemy then
             return default

@@ -41,6 +41,22 @@ function ns.updateTalents()
         state.talent[ k ] = talent
     end
 
+    -- 3.3.5 sends the talents a moment after login: no talent seen yet (with points to spend
+    -- at this level) means they were not there yet, so look again a little later
+    local found = false
+    for _, r in pairs( ranks ) do if r > 0 then found = true break end end
+    if found then
+        ns.talentRetries = nil
+        if ns.talentsWereMissing then
+            ns.talentsWereMissing = nil
+            if Hekili.ForceUpdate then Hekili:ForceUpdate( "TALENTS_LOADED", true ) end
+        end
+    elseif ( UnitLevel( "player" ) or 0 ) >= 10 then
+        ns.talentsWereMissing = true
+        ns.talentRetries = ( ns.talentRetries or 0 ) + 1
+        if ns.talentRetries <= 30 then C_Timer.After( 2, ns.updateTalents ) end
+    end
+
     local spec = state.spec.id or select( 3, UnitClass( "player" ) )
     if not Hekili.DB.profile.specs[ spec ].usePackSelector then return end
 
@@ -99,6 +115,11 @@ function ns.updateGlyphs()
             end
         end
     end
+end
+
+-- talents: read again when the game confirms them (login, respec, dual spec switch)
+for _, e in ipairs( { "PLAYER_ENTERING_WORLD", "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE" } ) do
+    RegisterEvent( e, function() ns.talentRetries = nil; ns.updateTalents() end )
 end
 
 RegisterEvent( "GLYPH_ADDED", ns.updateGlyphs )

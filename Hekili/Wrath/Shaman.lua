@@ -1904,6 +1904,8 @@ spec:RegisterAbilities( {
 
         totem = "fire",
 
+        usable = function() return settings.use_magma_totem, "Magma Totem turned off in the settings" end,
+
         handler = function ()
             removeBuff( "fire_totem" )
             summonTotem( "magma_totem" )
@@ -2535,6 +2537,13 @@ spec:RegisterSetting( "use_fire_nova", true, {
     type = "toggle",
     name = "Fire Nova",
     desc = "If unchecked, Fire Nova is never recommended.",
+    width = "full",
+} )
+
+spec:RegisterSetting( "use_magma_totem", true, {
+    type = "toggle",
+    name = "Magma Totem",
+    desc = "If unchecked, Magma Totem is never recommended.",
     width = "full",
 } )
 

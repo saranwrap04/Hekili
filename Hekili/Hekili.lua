@@ -341,6 +341,16 @@ function Hekili:SaveDebugSnapshot( dispName )
 
             insert( snapshots, snap )
             snapped = true
+
+            -- 3.3.5: the last snapshots are also kept in the saved variables
+            -- (WTF\Account\<ACCOUNT>\SavedVariables\Hekili.lua, written at /reload or logout),
+            -- because the game's text boxes cannot copy a whole snapshot
+            local g = Hekili.DB and Hekili.DB.global
+            if g then
+                g.savedSnapshots = g.savedSnapshots or {}
+                insert( g.savedSnapshots, 1, date( "%Y-%m-%d %H:%M:%S" ) .. "\n" .. snap.log )
+                for n = #g.savedSnapshots, 6, -1 do g.savedSnapshots[ n ] = nil end
+            end
 		end
     end
 

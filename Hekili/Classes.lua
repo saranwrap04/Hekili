@@ -2488,10 +2488,24 @@ all:RegisterAuras( {
         shared = "target"
     },
 
+    -- 3.3.5 training dummies have no banner aura: they are known by their NPC ID
     training_dummy = {
-        alias = { "banner_of_the_horde", "banner_of_the_alliance" },
-        aliasType = "buff",
-        aliasMode = "longest"
+        duration = 3600,
+        max_stack = 1,
+        generate = function( t )
+            if UnitExists( "target" ) and ns.IsTrainingDummy( "target" ) then
+                t.name = "Training Dummy"
+                t.count = 1
+                t.applied = GetTime() - 1
+                t.expires = GetTime() + 3600
+                t.caster = "target"
+                return
+            end
+            t.count = 0
+            t.applied = 0
+            t.expires = 0
+            t.caster = "nobody"
+        end,
     }
 } )
 

@@ -1215,6 +1215,23 @@ end
 ---------------------------------------------------------------------------
 -- NPC ID from a 3.3.5 GUID ("0xF130005C4F000123": creature entry in hex digits 7-10 after 0x).
 ---------------------------------------------------------------------------
+-- training dummies of 3.3.5 (AzerothCore npc_training_dummy / npc_target_dummy)
+ns.TRAINING_DUMMIES = {
+    [2673] = true, [2674] = true, [4952] = true, [12426] = true, [17578] = true, [24792] = true,
+    [30527] = true, [31143] = true, [31144] = true, [31146] = true, [32541] = true, [32542] = true,
+    [32543] = true, [32545] = true, [32546] = true, [32547] = true, [32666] = true, [32667] = true,
+}
+
+-- a training dummy: by its NPC ID, or by its name for the ones not in the list
+function ns.IsTrainingDummy( unit, guid )
+    guid = guid or ( unit and UnitGUID( unit ) )
+    local npc = guid and ns.NPCIDFromGUID( guid )
+    if not npc then return false end
+    if ns.TRAINING_DUMMIES[ npc ] then return true end
+    local name = unit and UnitName( unit )
+    return name and ( name:find( "Training Dummy", 1, true ) or name:find( "Target Dummy", 1, true ) ) and true or false
+end
+
 function ns.NPCIDFromGUID( guid )
     if type( guid ) ~= "string" then return nil end
     local retail = strmatch( guid, "(%d+)-%x-$" )
