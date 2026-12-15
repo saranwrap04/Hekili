@@ -340,78 +340,6 @@ do
         Hover( f )
     end
 
-    -- Check boxes: a flat dark square with the yellow game check mark (as in the other addons).
-    -- Another UI skin's own pieces (ElvUI adds a backdrop frame) are hidden meanwhile.
-    local CHECK = "Interface\\Buttons\\UI-CheckBox-Check"
-
-    local function CheckBoxParts( f, anchor )
-        local box = f.__hekiliCheck
-        if box then return box end
-        box = {}
-        local function T( layer )
-            local tx = f:CreateTexture( nil, layer )
-            tx:SetTexture( "Interface\\Buttons\\WHITE8X8" )
-            box[ #box + 1 ] = tx
-            return tx
-        end
-        local fill = T( "BACKGROUND" )
-        fill:SetPoint( "TOPLEFT", anchor, "TOPLEFT", 4, -4 )
-        fill:SetPoint( "BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -4, 4 )
-        fill:SetVertexColor( unpack( C.inset ) )
-        local top, bottom, left, right = T( "BORDER" ), T( "BORDER" ), T( "BORDER" ), T( "BORDER" )
-        top:SetPoint( "TOPLEFT", fill ) top:SetPoint( "TOPRIGHT", fill ) top:SetHeight( 1 )
-        bottom:SetPoint( "BOTTOMLEFT", fill ) bottom:SetPoint( "BOTTOMRIGHT", fill ) bottom:SetHeight( 1 )
-        left:SetPoint( "TOPLEFT", fill ) left:SetPoint( "BOTTOMLEFT", fill ) left:SetWidth( 1 )
-        right:SetPoint( "TOPRIGHT", fill ) right:SetPoint( "BOTTOMRIGHT", fill ) right:SetWidth( 1 )
-        box.edges = { top, bottom, left, right }
-        for _, e in ipairs( box.edges ) do e:SetVertexColor( unpack( C.line ) ) end
-        f.__hekiliCheck = box
-        return box
-    end
-
-    local function SkinCheck( f, w )
-        local bg, ck = w.checkbg, w.check
-        if not ( bg and ck ) then return end
-
-        local rec = { kind = "check", bg = bg, ck = ck, kids = {} }
-        rec.bgAlpha = bg:GetAlpha()
-        rec.ckTex = ck:GetTexture()
-        rec.ckCoord = { ck:GetTexCoord() }
-        rec.ckColor = { ck:GetVertexColor() }
-        rec.ckBlend = ck.GetBlendMode and ck:GetBlendMode() or "BLEND"
-        rec.ckPoints = {}
-        for i = 1, ck:GetNumPoints() do rec.ckPoints[ i ] = { ck:GetPoint( i ) } end
-        for _, c in ipairs( { f:GetChildren() } ) do
-            if c:IsShown() then rec.kids[ #rec.kids + 1 ] = c c:Hide() end
-        end
-        saved[ f ] = rec
-
-        bg:SetAlpha( 0 )
-        local box = CheckBoxParts( f, bg )
-        for _, tx in ipairs( box ) do tx:Show() end
-
-        ck:SetTexture( CHECK )
-        ck:SetTexCoord( 0, 1, 0, 1 )
-        ck:SetVertexColor( 1, 1, 1, 1 )
-        ck:SetBlendMode( "BLEND" )
-        ck:ClearAllPoints()
-        ck:SetAllPoints( bg )
-
-        if not f.__hekiliCheckHover then
-            f.__hekiliCheckHover = true
-            f:HookScript( "OnEnter", function( self )
-                if saved[ self ] and self.__hekiliCheck then
-                    for _, e in ipairs( self.__hekiliCheck.edges ) do e:SetVertexColor( unpack( C.accent ) ) end
-                end
-            end )
-            f:HookScript( "OnLeave", function( self )
-                if self.__hekiliCheck then
-                    for _, e in ipairs( self.__hekiliCheck.edges ) do e:SetVertexColor( unpack( C.line ) ) end
-                end
-            end )
-        end
-    end
-
     -- A flat box (fill + 1 px border) drawn with textures on f, kept on f for reuse.
     local function FlatBox( f, key, layer )
         local box = f[ key ]
@@ -468,16 +396,143 @@ do
         tx:SetAlpha( 0 )
     end
 
-    -- Another UI skin (ElvUI, Tukui...) adds frames with a backdrop on top of these widgets:
-    -- hidden while ours is shown, shown again on restore.
-    local function HideSkinFrames( rec, parent, keep )
-        if not parent or not parent.GetChildren then return end
-        for _, c in ipairs( { parent:GetChildren() } ) do
-            if not ( keep and keep[ c ] ) and c:IsShown() and c.GetBackdrop and c:GetBackdrop() then
-                rec.kids = rec.kids or {}
-                rec.kids[ #rec.kids + 1 ] = c
-                c:Hide()
-            end
+    -- Another UI skin can add frames with a backdrop to these widgets, and move parts of the
+    -- widget onto them (the check mark, a drop-down's text and button, a button's text).
+    -- Those frames are never hidden (that would hide the parts too): they only lose their
+    -- backdrop while ours is shown, and get it back on restore.
+    local function StripBackdrop( rec, f )
+        if not ( f and f.GetBackdrop ) then return end
+        local bd = f:GetBackdrop()
+        if not bd then return end
+        rec.stripped = rec.stripped or {}
+        rec.stripped[ #rec.stripped + 1 ] = { f, bd, { f:GetBackdropColor() }, { f:GetBackdropBorderColor() } }
+        f:SetBackdrop( nil )
+    end
+
+    local function StripSkinFrames( rec, parent, keep )
+        if not ( parent and parent.GetChildren ) then return end
+        local n = parent:GetNumChildren()
+        if n == 0 then return end
+        local kids = { parent:GetChildren() }
+        for i = 1, n do
+            local c = kids[ i ]
+            if not ( keep and keep[ c ] ) and not saved[ c ] then StripBackdrop( rec, c ) end
+        end
+    end
+
+    local function RestoreStripped( rec )
+        local list = rec.stripped
+        if not list then return end
+        for i = #list, 1, -1 do
+            local f, bd, c, bc = list[ i ][ 1 ], list[ i ][ 2 ], list[ i ][ 3 ], list[ i ][ 4 ]
+            f:SetBackdrop( bd )
+            if c[ 1 ] then f:SetBackdropColor( unpack( c ) ) end
+            if bc[ 1 ] then f:SetBackdropBorderColor( unpack( bc ) ) end
+        end
+        rec.stripped = nil
+    end
+
+    -- Check boxes: a flat dark square with the yellow game check mark (a small orange square
+    -- for radio buttons). The mark is our own texture, shown from the widget's value, so it
+    -- does not depend on where another skin put the widget's own check texture.
+    local CHECK = "Interface\\Buttons\\UI-CheckBox-Check"
+    local WHITE = "Interface\\Buttons\\WHITE8X8"
+
+    local function CheckParts( f )
+        local box = f.__hekiliCheck
+        if box then return box end
+        box = FlatBox( f, "__hekiliCheck", "BACKGROUND" )
+        local mark = f:CreateTexture( nil, "OVERLAY" )
+        mark.__isHekiliMark = true
+        box.mark = mark
+        return box
+    end
+
+    local function PlaceCheck( f, w, rec )
+        local box = f.__hekiliCheck
+        local bg = w.checkbg
+        local inset = rec.radio and 2 or 4
+        box.fill:ClearAllPoints()
+        box.fill:SetPoint( "TOPLEFT", bg, "TOPLEFT", inset, -inset )
+        box.fill:SetPoint( "BOTTOMRIGHT", bg, "BOTTOMRIGHT", -inset, inset )
+        local mark = box.mark
+        mark:ClearAllPoints()
+        if rec.radio then
+            mark:SetTexture( WHITE )
+            mark:SetTexCoord( 0, 1, 0, 1 )
+            mark:SetPoint( "TOPLEFT", box.fill, "TOPLEFT", 3, -3 )
+            mark:SetPoint( "BOTTOMRIGHT", box.fill, "BOTTOMRIGHT", -3, 3 )
+        else
+            mark:SetTexture( CHECK )
+            mark:SetTexCoord( 0, 1, 0, 1 )
+            mark:SetAllPoints( bg )
+        end
+    end
+
+    -- Shows the mark for the widget's current value (also called from the widget's own setters).
+    local function CheckLook( w )
+        local f = w and w.frame
+        local rec = f and saved[ f ]
+        if not ( rec and rec.kind == "check" ) then return end
+        local mark = f.__hekiliCheck.mark
+        local value = w.checked
+        local unknown = w.tristate and value == nil
+
+        if value or unknown then mark:Show() else mark:Hide() end
+
+        if w.disabled or unknown then
+            mark:SetDesaturated( true )
+            mark:SetVertexColor( 0.5, 0.5, 0.5, 1 )
+        else
+            mark:SetDesaturated( false )
+            if rec.radio then mark:SetVertexColor( unpack( C.accent ) ) else mark:SetVertexColor( 1, 1, 1, 1 ) end
+        end
+    end
+
+    local function SkinCheck( f, w )
+        local bg, ck = w.checkbg, w.check
+        if not ( bg and ck ) then return end
+
+        local rec = { kind = "check", widget = w }
+        saved[ f ] = rec
+        rec.radio = ( bg:GetHeight() or 24 ) < 20 -- AceGUI makes radio buttons 16 px, check boxes 24 px
+
+        -- The widget's own art (wherever it is now) is faded; alpha is kept by Show / Hide.
+        Fade( rec, ck )
+        Fade( rec, bg )
+        Fade( rec, w.highlight )
+        StripSkinFrames( rec, f )
+
+        local box = CheckParts( f )
+        PlaceCheck( f, w, rec )
+        ShowBox( box, C.inset, C.line )
+        CheckLook( w )
+
+        if not w.__hekiliCheckHooks then
+            w.__hekiliCheckHooks = true
+            hooksecurefunc( w, "SetValue", CheckLook )
+            hooksecurefunc( w, "SetDisabled", CheckLook )
+            hooksecurefunc( w, "SetTriState", CheckLook )
+            hooksecurefunc( w, "SetType", function( self, kind )
+                local r = saved[ self.frame ]
+                if r and r.kind == "check" then
+                    r.radio = ( kind == "radio" )
+                    PlaceCheck( self.frame, self, r )
+                    CheckLook( self )
+                end
+            end )
+        end
+
+        if not f.__hekiliCheckHover then
+            f.__hekiliCheckHover = true
+            f:HookScript( "OnEnter", function( self )
+                local b = self.__hekiliCheck
+                if saved[ self ] and b then for _, e in ipairs( b.edges ) do e:SetVertexColor( unpack( C.accent ) ) end end
+            end )
+            f:HookScript( "OnLeave", function( self )
+                local b = self.__hekiliCheck
+                if saved[ self ] and b then for _, e in ipairs( b.edges ) do e:SetVertexColor( unpack( C.line ) ) end end
+            end )
         end
     end
 
@@ -520,8 +575,9 @@ do
         if w.button_cover then keep[ w.button_cover ] = true end
         keep[ button ] = true
         if f.displayButton then keep[ f.displayButton ] = true end
-        HideSkinFrames( rec, f, keep )
-        HideSkinFrames( rec, w.dropdown, keep )
+        StripSkinFrames( rec, f, keep )
+        StripSkinFrames( rec, w.dropdown, keep )
+        StripBackdrop( rec, button ) -- another skin's box around the arrow button would cover our arrow
 
         local box = FlatBox( f, "__hekiliDrop" )
         box.fill:ClearAllPoints()
@@ -621,7 +677,7 @@ do
             Fade( rec, _G[ name .. part ] )
         end
         Fade( rec, f:GetHighlightTexture() )
-        HideSkinFrames( rec, f )
+        StripSkinFrames( rec, f )
 
         local box = FlatBox( f, "__hekiliTabBox" )
         box.fill:ClearAllPoints()
@@ -693,22 +749,33 @@ do
         end
     end
 
+    local owned = {}        -- AceGUI widget -> { frame = true } skinned under it (restored on release)
+
     local function Restore( f )
         local rec = saved[ f ]
         if not rec then return end
         saved[ f ] = nil
 
+        if rec.owner and owned[ rec.owner ] then owned[ rec.owner ][ f ] = nil end
+
         if rec.faded then
             for _, pair in ipairs( rec.faded ) do pair[ 1 ]:SetAlpha( pair[ 2 ] or 1 ) end
         end
-
-        if rec.kids and rec.kind ~= "check" then
-            for _, c in ipairs( rec.kids ) do c:Show() end
-        end
+        RestoreStripped( rec )
 
         if rec.kind == "drop" or rec.kind == "tab" then
             HideBox( rec.box )
             if rec.arrow then rec.arrow:Hide() end
+            return
+        elseif rec.kind == "check" then
+            local box = f.__hekiliCheck
+            if box then
+                HideBox( box )
+                box.mark:Hide()
+                for _, e in ipairs( box.edges ) do e:SetVertexColor( unpack( C.line ) ) end
+            end
+            return
+        elseif rec.kind == "strip" then
             return
         elseif rec.kind == "slider" or rec.kind == "scroll" then
             HideBox( rec.box )
@@ -729,25 +796,6 @@ do
             return
         end
 
-        if rec.kind == "check" then
-            local bg, ck = rec.bg, rec.ck
-            if f.__hekiliCheck then
-                for _, tx in ipairs( f.__hekiliCheck ) do tx:Hide() end
-                for _, e in ipairs( f.__hekiliCheck.edges ) do e:SetVertexColor( unpack( C.line ) ) end
-            end
-            bg:SetAlpha( rec.bgAlpha or 1 )
-            ck:SetTexture( rec.ckTex )
-            if rec.ckCoord[1] then ck:SetTexCoord( unpack( rec.ckCoord ) ) end
-            if rec.ckColor[1] then ck:SetVertexColor( unpack( rec.ckColor ) ) end
-            ck:SetBlendMode( rec.ckBlend or "BLEND" )
-            if #rec.ckPoints > 0 then
-                ck:ClearAllPoints()
-                for _, pt in ipairs( rec.ckPoints ) do ck:SetPoint( unpack( pt ) ) end
-            end
-            for _, c in ipairs( rec.kids ) do c:Show() end
-            return
-        end
-
         f:SetBackdrop( rec.bd )
         if rec.bd then
             if rec.c and rec.c[1] then f:SetBackdropColor( unpack( rec.c ) ) end
@@ -761,6 +809,14 @@ do
             if rec.hl then rec.hl:SetAlpha( rec.hlAlpha or 1 ) end
             if rec.fs and rec.color and rec.color[1] then rec.fs:SetTextColor( unpack( rec.color ) ) end
         end
+    end
+
+    -- Frames another skin added to buttons and edit boxes (holding their text or the edit box)
+    -- only lose their backdrop, so the widget shows one flat box.
+    local function StripWidget( f, keep )
+        local rec = { kind = "strip" }
+        StripSkinFrames( rec, f, keep )
+        if rec.stripped then saved[ f ] = rec end
     end
 
     local function SkinFrame( f )
@@ -779,28 +835,47 @@ do
             SkinTab( f )
         elseif otype == "Keybinding" and f == obj.button then
             SkinBox( f, C.panel, C.border, true )
+            StripSkinFrames( saved[ f ], f )
             local hl = f:GetHighlightTexture()
             if hl then hl:SetAlpha( 0.35 ) end -- kept: it shows the key box is waiting for a key
-        elseif obj and obj.type == "Button" and f == obj.frame and f:GetObjectType() == "Button" then
+        elseif otype == "Button" and f == obj.frame and f:GetObjectType() == "Button" then
             SkinBox( f, C.panel, C.border, true )
-        elseif obj and obj.type == "EditBox" and f == obj.editbox then
+            StripSkinFrames( saved[ f ], f )
+        elseif otype == "EditBox" and f == obj.editbox then
             SkinBox( f, C.inset, C.line )
+        elseif otype == "EditBox" and f == obj.frame then
+            StripWidget( f, { [ obj.editbox ] = true, [ obj.button ] = true } )
         else
             SkinBackdrop( f )
         end
     end
 
-    local function Walk( f, depth )
+    local function Walk( f, depth, owner )
         if depth > 14 then return end
+        local obj = f.obj
+        if type( obj ) == "table" and obj.frame and obj.type then owner = obj end
         SkinFrame( f )
-        if f.obj and ( f.obj.type == "CheckBox" or f.obj.type == "Dropdown" or ( f.obj.type or "" ):match( "^LSM30_" ) ) and f == f.obj.frame then
-            return -- their parts are handled by SkinCheck / SkinDropdown
+        local rec = saved[ f ]
+        if rec and not rec.owner and owner then
+            rec.owner = owner
+            owned[ owner ] = owned[ owner ] or {}
+            owned[ owner ][ f ] = true
         end
-        if f:GetObjectType() == "Slider" and saved[ f ] and saved[ f ].kind == "scroll" then return end -- SkinScrollBar
+        if obj and ( obj.type == "CheckBox" or obj.type == "Dropdown" or ( obj.type or "" ):match( "^LSM30_" ) ) and f == obj.frame then
+            -- their parts are handled by SkinCheck / SkinDropdown; the list of a drop-down is its own widget
+            local pullout = obj.pullout
+            if pullout and pullout.frame and saved[ pullout.frame ] and not saved[ pullout.frame ].owner then
+                saved[ pullout.frame ].owner = pullout
+                owned[ pullout ] = owned[ pullout ] or {}
+                owned[ pullout ][ pullout.frame ] = true
+            end
+            return
+        end
+        if rec and rec.kind == "scroll" then return end -- SkinScrollBar
         local n = f:GetNumChildren()
         if n > 0 then
             local children = { f:GetChildren() }
-            for i = 1, n do Walk( children[ i ], depth + 1 ) end
+            for i = 1, n do Walk( children[ i ], depth + 1, owner ) end
         end
     end
 
@@ -816,15 +891,7 @@ do
 
     local function RestoreAll()
         for f in pairs( saved ) do Restore( f ) end
-    end
-
-    local function IsInside( f, root )
-        for _ = 1, 20 do
-            if not f then return false end
-            if f == root then return true end
-            f = f:GetParent()
-        end
-        return false
+        wipe( owned )
     end
 
     local hooked = false
@@ -839,12 +906,13 @@ do
             if appName == "Hekili" and active then SkinNow() end
         end )
 
-        -- A widget going back to AceGUI's shared pool gets its normal look back first.
+        -- A widget going back to AceGUI's shared pool gets its normal look back (AceGUI reuses
+        -- widgets for every addon). Only the frames skinned under that widget are looked at.
         hooksecurefunc( AceGUI, "Release", function( _, widget )
-            if not next( saved ) or type( widget ) ~= "table" or not widget.frame then return end
-            for f in pairs( saved ) do
-                if IsInside( f, widget.frame ) then Restore( f ) end
-            end
+            local list = type( widget ) == "table" and owned[ widget ]
+            if not list then return end
+            owned[ widget ] = nil
+            for f in pairs( list ) do Restore( f ) end
         end )
     end
 

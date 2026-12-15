@@ -1,4 +1,4 @@
-HEKILI for WoW 3.3.5a - version 3.3.5-1.2.13
+HEKILI for WoW 3.3.5a - version 3.3.5-1.3.0
 Your next ability, on screen, for every class. Backport by Saranwrap.
 
 I am not the original author of this addon. Hekili is made by Hekili and its contributors
@@ -71,7 +71,9 @@ TOGGLES
 
 SETTINGS
   /hek, a right-click on the minimap button, or Escape > Interface > AddOns > Hekili.
-  - Displays: size, icons, position, keybind text, glow, border, captions, visibility.
+  - General: Hide Out of Combat (the displays only show in combat, while moving them
+    and while the settings are open). Also in the minimap button menu (left-click).
+  - Displays: size, icons, position, keybind text, border, captions, visibility.
   - Your class: rotation (or pick it by talents), rotation options, enemy counting.
   - Priorities: the rotations themselves (copy, edit, import, export). For advanced users.
   - Abilities / Gear and Items: turn one off, boss fights only, enemy count limits, its
@@ -97,9 +99,24 @@ NOTES FOR 3.3.5
   - Shaman options (/hek > Shaman, or the minimap button menu): Chain Lightning on one
     enemy (on), Thunderstorm (off), Fire Nova (on) and Magma Totem (on). Without its glyph,
     Thunderstorm knocks enemies back. Unchecking Magma Totem stops it from being recommended.
-  - Retail-only options (covenants, nameplate detection, SpellFlash) are hidden.
+  - Retail-only options (covenants, nameplate detection, SpellFlash, spell glows) are hidden.
+  - Updated built-in priorities replace the old ones at login (a message tells you which).
+    If you edited a built-in priority directly, make a copy of it first: copies are kept.
 
   Settings are saved in WTF\Account\<ACCOUNT>\SavedVariables\Hekili.lua
+
+
+CHANGES IN 3.3.5-1.3.0
+  - Settings: check marks, drop-down text and buttons now show with UI skins
+    and without; every check box, drop-down and slider was checked.
+  - New: Hide Out of Combat, in /hek > General and in the minimap button menu.
+  - Faster: less work per frame and per combat log event, nothing is computed while
+    the displays are hidden.
+  - Removed code for spells, items and events that do not exist in 3.3.5.
+  - Priorities updated: Mage (all), Warlock (all), Rogue (both), Hunter (all), Arms,
+    Protection Warrior, Protection Paladin, Frost and Unholy Death Knight, Enhancement.
+  - Fixed: Lua errors with Shadow Priest, Retribution and Protection Warrior, Death Knight
+    runes, Marksmanship never picked from talents, Viper management off by default.
 
 
 LINKS

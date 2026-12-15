@@ -639,6 +639,7 @@ do
             profile = {
                 enabled = true,
                 minimapIcon = false,
+                hideOutOfCombat = false,
                 autoSnapshot = true,
                 screenshot = false, -- no game screenshots unless asked for
 
@@ -2381,6 +2382,7 @@ do
                         type = "group",
                         name = "Glows",
                         desc = "Shows the game's spell glow (procs) on the icons too.",
+                        hidden = true, -- 3.3.5 has no spell glows on the action bars (they came in 4.0)
                         order = 6,
                         args = {
                             enabled = {
@@ -9204,6 +9206,15 @@ do
                         order = 2,
                     },
 
+                    hideOutOfCombat = {
+                        type = "toggle",
+                        name = "Hide Out of Combat",
+                        desc = "If checked, the displays are only shown while you are in combat.\n\n" ..
+                            "They are still shown while these options are open and while they are unlocked to be moved (|cFFFFD100/hek move|r).\n\n" ..
+                            "Also in the minimap button's menu (left-click).",
+                        order = 2.5,
+                    },
+
                     monitorPerformance = {
                         type = "toggle",
                         name = "Monitor Performance",
@@ -9645,6 +9656,7 @@ function Hekili:GetOption( info, input )
     local profile = Hekili.DB.profile
 
     if category == 'general' then
+        if option == 'minimapIcon' then return profile.iconStore and profile.iconStore.hide or false end
         return profile[ option ]
 
     elseif category == 'bindings' then
@@ -9802,6 +9814,9 @@ function Hekili:SetOption( info, input, ... )
                     LDBIcon:Show( "Hekili" )
                 end
             end
+
+        elseif option == 'hideOutOfCombat' then
+            self:UpdateDisplayVisibility()
 
         elseif option == 'Audit Targets' then
             return

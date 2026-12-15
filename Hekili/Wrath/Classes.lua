@@ -629,7 +629,7 @@ all:RegisterAbilities( {
         toggle = "defensives",
 
         handler = function()
-            applyBuff( "drunken_evasiveness" )
+            applyBuff( "brawlers_fortitude" )
         end,
 
         auras = {

@@ -1775,7 +1775,9 @@ spec:RegisterStateExpr( "flay_over_blast", function()
     local vttimer = select( 4, GetSpellInfo( 48160 ) ) / 1000
     local currHaste = ( ( 1.5 / vttimer ) - 1 ) * 100
     
-    Hekili:Debug( "flay_over_blast()["..tostring( rtn ).."]: currentSP["..tostring( currentSP ).."], currHaste["..tostring( currHaste ).."], latency["..tostring( latency ).."] )" )
+    if Hekili.ActiveDebug then
+        Hekili:Debug( "flay_over_blast(): currentSP[" .. tostring( currentSP ) .. "], currHaste[" .. tostring( currHaste ) .. "]" )
+    end
 
     if set_bonus.tier10_4pc then
         -- Linelo maffs for 4pc T10 with 10ms MF clip delays

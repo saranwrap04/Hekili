@@ -223,14 +223,33 @@ O.HasOverrideActionBar = _G.HasOverrideActionBar or function() return false end
 O.IsInJailersTower = function() return false end
 
 -- Combo points are power type 4 in Classic; in 3.3.5 type 4 is pet happiness.
+-- Blood / Frost / Unholy runes are power types 20 / 21 / 22 in Classic; 3.3.5 has no such
+-- power types (only the rune slots): 2 of each, ready ones counted from their slots
+-- (3.3.5 slots: 1-2 Blood, 3-4 Unholy, 5-6 Frost).
+local RUNE_SLOTS = { [ 20 ] = 1, [ 22 ] = 3, [ 21 ] = 5 }
+
 O.UnitPower = function( unit, powerType, ... )
-    if powerType == 4 and ( unit == "player" or unit == nil ) then
-        return GetComboPoints( "player", "target" ) or 0
+    if unit == "player" or unit == nil then
+        if powerType == 4 then
+            return GetComboPoints( "player", "target" ) or 0
+        end
+        local first = RUNE_SLOTS[ powerType ]
+        if first then
+            local n = 0
+            for slot = first, first + 1 do
+                local _, _, ready = GetRuneCooldown( slot )
+                if ready then n = n + 1 end
+            end
+            return n
+        end
     end
     return Real.UnitPower( unit, powerType, ... )
 end
 O.UnitPowerMax = function( unit, powerType, ... )
-    if powerType == 4 and ( unit == "player" or unit == nil ) then return 5 end
+    if unit == "player" or unit == nil then
+        if powerType == 4 then return 5 end
+        if RUNE_SLOTS[ powerType ] then return 2 end
+    end
     return Real.UnitPowerMax( unit, powerType, ... )
 end
 
@@ -854,9 +873,14 @@ O.CAPACITANCE_SHIPMENT_COOLDOWN = _G.CAPACITANCE_SHIPMENT_COOLDOWN or "%s"
 do
     local cleu, n = {}, 0
 
+    -- One assignment from the varargs instead of select( i, ... ) for every argument
+    -- (that was quadratic in the number of arguments, for every combat log line).
     local function Store( ... )
         n = select( "#", ... )
-        for i = 1, n do cleu[ i ] = ( select( i, ... ) ) end
+        cleu[ 1 ], cleu[ 2 ], cleu[ 3 ], cleu[ 4 ], cleu[ 5 ], cleu[ 6 ], cleu[ 7 ], cleu[ 8 ], cleu[ 9 ], cleu[ 10 ],
+        cleu[ 11 ], cleu[ 12 ], cleu[ 13 ], cleu[ 14 ], cleu[ 15 ], cleu[ 16 ], cleu[ 17 ], cleu[ 18 ], cleu[ 19 ], cleu[ 20 ],
+        cleu[ 21 ], cleu[ 22 ], cleu[ 23 ], cleu[ 24 ] = ...
+        if n > 24 then for i = 25, n do cleu[ i ] = ( select( i, ... ) ) end end
         return ...
     end
 

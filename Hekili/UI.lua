@@ -428,6 +428,22 @@ do
         },
 
         {
+            text = "Hide Out of Combat",
+            func = function ()
+                local p = Hekili.DB.profile
+                p.hideOutOfCombat = not p.hideOutOfCombat
+                Hekili:UpdateDisplayVisibility()
+                LibStub( "AceConfigRegistry-3.0" ):NotifyChange( "Hekili" ) -- the General page, if open
+                if p.notifications.enabled then
+                    Hekili:Notify( "Hide Out of Combat: " .. ( p.hideOutOfCombat and "ON" or "OFF" ) )
+                else
+                    Hekili:Print( "Hide Out of Combat: " .. ( p.hideOutOfCombat and " |cFF00FF00ENABLED|r." or " |cFFFF0000DISABLED|r." ) )
+                end
+            end,
+            checked = function () return Hekili.DB.profile.hideOutOfCombat end,
+        },
+
+        {
             isSeparator = 1,
         },
 
@@ -778,9 +794,8 @@ do
     local dPool = ns.UI.Displays
     Hekili.DisplayPool = dPool
 
+    -- 3.3.5 events only (pet battles, client scenes, override bars and UI widgets came later).
     local alphaUpdateEvents = {
-        PET_BATTLE_OPENING_START = 1,
-        PET_BATTLE_CLOSE = 1,
         BARBER_SHOP_OPEN = 1,
         BARBER_SHOP_CLOSE = 1,
 
@@ -793,9 +808,6 @@ do
         VEHICLE_ANGLE_SHOW = 1,
         VEHICLE_UPDATE = 1,
         UPDATE_VEHICLE_ACTIONBAR = 1,
-        UPDATE_OVERRIDE_ACTIONBAR = 1,
-        CLIENT_SCENE_OPENED = 1,
-        CLIENT_SCENE_CLOSED = 1,
         -- UNIT_FLAGS = 1,
 
         PLAYER_TARGET_CHANGED = 1,
@@ -813,8 +825,6 @@ do
         PLAYER_CONTROL_LOST = 1,
         PLAYER_CONTROL_GAINED = 1,
 
-        PLAYER_MOUNT_DISPLAY_CHANGED = 1,
-        UPDATE_ALL_UI_WIDGETS = 1,
     }
 
     local kbEvents = {
@@ -904,6 +914,12 @@ do
         end
 
         local prof = Hekili.DB.profile
+
+        -- Hide Out of Combat (General / minimap menu); the displays stay visible while being moved or configured.
+        if prof.hideOutOfCombat and not Hekili.Config and not UnitAffectingCombat( "player" ) then
+            return 0
+        end
+
         local conf = prof.displays[ id ]
         local spec = state.spec.id and prof.specs[ state.spec.id ]
         local aoe  = spec and spec.aoe or 3
@@ -1037,7 +1053,6 @@ do
                 return
             end
 
-            local init = debugprofilestop()
 
             local profile = Hekili.DB.profile
             local conf = profile.displays[ self.id ]
@@ -1049,11 +1064,12 @@ do
                 self:UpdateAlpha()
             end
 
-            if not self.id == "Primary" and not ( self.Buttons[ 1 ] and self.Buttons[ 1 ].Action ) and not ( self.HasRecommendations or not self.NewRecommendations ) then
+            -- Hidden (alpha 0: Hide Out of Combat, mounted, in a vehicle...): nothing on screen to
+            -- update, so the icons, range, targets and delay checks wait until it shows again.
+            if self.alpha == 0 then
                 return
             end
 
-            local postAlpha = debugprofilestop()
 
             if Hekili.Pause and not self.paused then
                 self.Buttons[ 1 ].Overlay:Show()
@@ -1197,7 +1213,6 @@ do
                 end
             end
 
-            local postRecs = debugprofilestop()
 
             if self.HasRecommendations then
                 self.glowTimer = self.glowTimer - elapsed
@@ -1249,7 +1264,6 @@ do
                     end
                 end
 
-                local postGlow = debugprofilestop()
 
                 self.rangeTimer = self.rangeTimer - elapsed
 
@@ -1336,7 +1350,6 @@ do
                     self.rangeTimer = pulseRange
                 end
 
-                local postRange = debugprofilestop()
 
                 if conf.flash.enabled and LSF then
                     self.flashTimer = self.flashTimer - elapsed
@@ -1442,7 +1455,6 @@ do
                     end
                 end
 
-                local postFlash = debugprofilestop()
 
                 self.targetTimer = self.targetTimer - elapsed
 
@@ -1484,7 +1496,6 @@ do
                     self.targetTimer = pulseTargets
                 end
 
-                local postTargets = debugprofilestop()
 
                 local b = self.Buttons[ 1 ]
 
@@ -1572,34 +1583,6 @@ do
 
                 self.NewRecommendations = false
 
-                local finish = debugprofilestop()
-
-                if self.updateTime then
-                    local newTime = self.updateTime * self.updateCount + ( finish - init )
-                    self.updateCount = self.updateCount + 1
-                    self.updateTime = newTime / self.updateCount
-
-                    self.updateMax = max( self.updateMax, finish - init )
-                    self.postAlpha = max( self.postAlpha, postAlpha - init )
-                    self.postRecs = max( self.postRecs, postRecs - postAlpha )
-                    self.postGlow = max( self.postGlow, postGlow - postRecs )
-                    self.postRange = max( self.postRange, postRange - postGlow )
-                    self.postFlash = max( self.postFlash, postFlash - postRange )
-                    self.postTargets = max( self.postTargets, postTargets - postFlash )
-                    self.postDelay = max( self.postDelay, finish - postTargets )
-                else
-                    self.updateCount = 1
-                    self.updateTime = finish - init
-                    self.updateMax = finish - init
-
-                    self.postAlpha = postAlpha - init
-                    self.postRecs = postRecs - postAlpha
-                    self.postGlow = postGlow - postRecs
-                    self.postRange = postRange - postGlow
-                    self.postFlash = postFlash - postRange
-                    self.postTargets = postTargets - postFlash
-                    self.postDelay = finish - postTargets
-                end
             end
         end
 
@@ -1672,8 +1655,6 @@ do
                 return
             end
             local conf = Hekili.DB.profile.displays[ self.id ]
-
-            local init = debugprofilestop()
 
             if event == "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" then
                 if conf.glow.enabled then
@@ -1775,24 +1756,6 @@ do
                     b.Highlight:Hide()
                 end
             end
-
-            local finish = debugprofilestop()
-
-            if self.eventTime then
-                local newTime = self.eventTime * self.eventCount + finish - init
-                self.eventCount = self.eventCount + 1
-                self.eventTime = newTime / self.eventCount
-
-                if finish - init > self.eventMax then
-                    self.eventMax = finish - init
-                    self.eventMaxType = event
-                end
-            else
-                self.eventCount = 1
-                self.eventTime = finish - init
-                self.eventMax = finish - init
-                self.eventMaxType = event
-            end
         end
 
         function d:Activate()
@@ -1824,10 +1787,6 @@ do
                     -- self:RegisterEvent( "SPELL_UPDATE_COOLDOWN" )
                     -- self:RegisterEvent( "SPELL_UPDATE_USABLE" )
 
-                    -- Show/Hide Overlay Glows.
-                    self:RegisterEvent( "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" )
-                    self:RegisterEvent( "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE" )
-
                     -- Recalculate Alpha/Visibility.
                     for e in pairs( alphaUpdateEvents ) do
                         self:RegisterEvent( e )
@@ -1842,8 +1801,10 @@ do
                         self:RegisterEvent( k )
                     end
 
-                    for k in pairs( flashEvents ) do
-                        self:RegisterEvent( k )
+                    if LSF then -- only used by SpellFlash
+                        for k in pairs( flashEvents ) do
+                            self:RegisterEvent( k )
+                        end
                     end
 
                     self.Initialized = true
@@ -2253,6 +2214,16 @@ do
             self.combatRate = self.combatRate or 0.25
 
             local thread = self.activeThread
+
+            -- Nothing on screen (every display hidden, e.g. Hide Out of Combat): no update is
+            -- started; showing a display again forces one at once (UpdateAlpha).
+            if not thread then
+                local shown = false
+                for _, d in pairs( dPool ) do
+                    if d.Active and d.alpha > 0 then shown = true break end
+                end
+                if not shown then return end
+            end
 
             -- If there's no thread, then see if we have a reason to update.
             if Hekili.freshFrame and not thread and self.refreshTimer > ( self.criticalUpdate and self.combatRate or self.refreshRate ) then

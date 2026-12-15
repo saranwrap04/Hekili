@@ -59,22 +59,15 @@ end
 
 local TranslateEventArgs = ns.TranslateEventArgs
 
+-- No per-call statistics here: this runs for every combat log line (thousands per second
+-- in a raid), so it only calls the handlers.
 local function DispatchGeneric( event, ... )
     local eventHandlers = handlers[ event ]
 
     if not eventHandlers then return end
 
-    for i, handler in ipairs( eventHandlers ) do
-        local key = event .. "_" .. i
-        local start = debugprofilestop()
-        handler( event, ... )
-        local finish = debugprofilestop()
-
-        handlerCount[ key ] = ( handlerCount[ key ] or 0 ) + 1
-
-        eventData[ key ] = eventData[ key ] or {}
-        eventData[ key ].max = max( eventData[ key ].max or 0, finish - start )
-        eventData[ key ].total = ( eventData[ key ].total or 0 ) + ( finish - start )
+    for i = 1, #eventHandlers do
+        eventHandlers[ i ]( event, ... )
     end
 end
 
@@ -102,17 +95,8 @@ local function UnitSpecificDispatch( unitFrame, event, unit, ... )
 
         if not eventHandlers then return end
 
-        for i, handler in ipairs( eventHandlers ) do
-            local key = event .. "_" .. unit .. "_" .. i
-            local start = debugprofilestop()
-            handler( event, unit, ... )
-            local finish = debugprofilestop()
-
-            handlerCount[ key ] = ( handlerCount[ key ] or 0 ) + 1
-
-            eventData[ key ] = eventData[ key ] or {}
-            eventData[ key ].max = max( eventData[ key ].max or 0, finish - start )
-            eventData[ key ].total = ( eventData[ key ].total or 0 ) + ( finish - start )
+        for i = 1, #eventHandlers do
+            eventHandlers[ i ]( event, unit, ... )
         end
     end
 end
@@ -152,18 +136,10 @@ function ns.StartEventHandler()
     events:SetScript( "OnUpdate", function( self, elapsed )
         Hekili.freshFrame = true
 
-        if handlers.FRAME_UPDATE then
-            for i, handler in pairs( handlers.FRAME_UPDATE ) do
-                local key = "FRAME_UPDATE_" .. i
-                local start = debugprofilestop()
-                handler( event, elapsed )
-                local finish = debugprofilestop()
-
-                handlerCount[ key ] = ( handlerCount[ key ] or 0 ) + 1
-
-                eventData[ key ] = eventData[ key ] or {}
-                eventData[ key ].max = max( eventData[ key ].max or 0, finish - start )
-                eventData[ key ].total = ( eventData[ key ].total or 0 ) + ( finish - start )
+        local frameHandlers = handlers.FRAME_UPDATE
+        if frameHandlers then
+            for i = 1, #frameHandlers do
+                frameHandlers[ i ]( "FRAME_UPDATE", elapsed )
             end
         end
     end )
@@ -1695,15 +1671,14 @@ local function CLEU_HANDLER( event, timestamp, subtype, hideCaster, sourceGUID, 
     local time = GetTime()
 
     local amSource  = ( sourceGUID == state.GUID )
-    local petSource = ( UnitExists( "pet" ) and sourceGUID == UnitGUID( "pet" ) )
+    local petGUID   = UnitGUID( "pet" )
+    local petSource = ( petGUID ~= nil and sourceGUID == petGUID )
     local amTarget  = ( destGUID   == state.GUID )
 
     if subtype == 'SPELL_SUMMON' and amSource then
         ns.updateMinion( destGUID, time )
         return
     end
-
-    local hostile = ( bit.band( destFlags, COMBATLOG_OBJECT_REACTION_FRIENDLY ) == 0 ) and not IsActuallyFriend( destName )
 
     if dmg_events[ subtype ] and amTarget then
         local damage, damageType
@@ -1757,6 +1732,9 @@ local function CLEU_HANDLER( event, timestamp, subtype, hideCaster, sourceGUID, 
     if not ( amSource or petSource ) and not ( state.role.tank and destGUID == state.GUID ) and ( not minion or not countPets ) then
         return
     end
+
+    -- Only worked out for the events kept above (IsActuallyFriend makes several API calls).
+    local hostile = ( bit.band( destFlags, COMBATLOG_OBJECT_REACTION_FRIENDLY ) == 0 ) and not IsActuallyFriend( destName )
 
     if amSource then
         if cast_events[ subtype ] then

@@ -296,120 +296,20 @@ do
             ns.Audit()
         end
 
-        -- 3.3.5: nameplates are not units (no "nameplateN" tokens), so enemies are always
-        -- counted from the combat log (damage-based detection).
-        local showNPs = false
-
         wipe( counted )
 
         local count, stationary = 0, 0
 
-        Hekili.TargetDebug = ""
+        -- The target list text is only for snapshots (it was rebuilt on every update before).
+        local debugTargets = Hekili.ActiveDebug
+        if debugTargets then Hekili.TargetDebug = "" end
 
         local spec = state.spec.id
         spec = spec and rawget( Hekili.DB.profile.specs, spec )
 
-        if spec then
-            local checkPets = showNPs and spec.petbased and Hekili:PetBasedTargetDetectionIsReady()
-            local checkPlates = showNPs and spec.nameplates
-
-            if checkPets or checkPlates then
-                for unit, guid in pairs( npGUIDs ) do
-                    if UnitExists( unit ) and not UnitIsDead( unit ) and UnitCanAttack( "player", unit ) and UnitInPhase( unit ) and UnitHealth( unit ) > 0 and ( UnitIsPVP( "player" ) or not UnitIsPlayer( unit ) ) then
-                        local npcid = ns.NPCIDFromGUID( guid )
-                        npcid = tonumber(npcid)
-
-                        local excluded = enemyExclusions[ npcid ]
-
-                        -- If our table has a number, unit is ruled out only if the buff is present.
-                        if excluded and type( excluded ) == "number" then
-                            excluded = FindExclusionAuraByID( unit, excluded )
-                        end
-
-                        if not excluded and checkPets then
-                            excluded = not Hekili:TargetIsNearPet( unit )
-                        end
-
-                        local _, range
-                        if not excluded and checkPlates then
-                            _, range = RC:GetRange( unit )
-                            guidRanges[ guid ] = range
-
-                            excluded = range and range > spec.nameplateRange or false
-                        end
-
-                        -- Always count your target.
-                        if UnitIsUnit( unit, "target" ) then excluded = false end
-
-                        if not excluded then
-                            local rate, n = Hekili:GetTTD( unit )
-                            count = count + 1
-                            counted[ guid ] = true
-
-                            local moving = GetUnitSpeed( unit ) > 0
-
-                            if not moving then
-                                stationary = stationary + 1
-                            end
-
-                            Hekili.TargetDebug = format( "%s    %-12s - %2d - %s - %.2f - %d - %s %s\n", Hekili.TargetDebug, unit, range or 0, guid, rate or 0, n or 0, unit and UnitName( unit ) or "Unknown", ( moving and "(moving)" or "" ) )
-                        end
-                    end
-
-                    counted[ guid ] = counted[ guid ] or false
-                end
-
-                for _, unit in ipairs( unitIDs ) do
-                    local guid = UnitGUID( unit )
-
-                    if guid and counted[ guid ] == nil then
-                        if UnitExists( unit ) and not UnitIsDead( unit ) and UnitCanAttack( "player", unit ) and UnitInPhase( unit ) and UnitHealth( unit ) > 0 and ( UnitIsPVP( "player" ) or not UnitIsPlayer( unit ) ) then
-                            local npcid = ns.NPCIDFromGUID( guid )
-                            npcid = tonumber(npcid)
-
-                            local excluded = enemyExclusions[ npcid ]
-
-                            if excluded and type( excluded ) == "number" then
-                                excluded = FindExclusionAuraByID( unit, excluded )
-                            end
-
-                            if not excluded and checkPets then
-                                excluded = not Hekili:TargetIsNearPet( unit )
-                            end
-
-                            local _, range
-                            if not excluded and checkPlates then
-                                _, range = RC:GetRange( unit )
-                                guidRanges[ guid ] = range
-
-                                excluded = range and range > spec.nameplateRange or false
-                            end
-
-                            -- Always count your target.
-                            if UnitIsUnit( unit, "target" ) then excluded = false end
-
-                            if not excluded then
-                                local rate, n = Hekili:GetTTD(unit)
-                                count = count + 1
-                                counted[ guid ] = true
-
-                                local moving = GetUnitSpeed( unit ) > 0
-
-                                if not moving then
-                                    stationary = stationary + 1
-                                end
-
-                                Hekili.TargetDebug = format( "%s    %-12s - %2d - %s - %.2f - %d - %s %s\n", Hekili.TargetDebug, unit, range or 0, guid, rate or 0, n or 0, unit and UnitName( unit ) or "Unknown", ( moving and "(moving)" or "" ) )
-                            end
-
-                            counted[ guid ] = counted[ guid ] or false
-                        end
-                    end
-                end
-            end
-        end
-
-        if not spec or spec.damage or ( not spec.nameplates and not spec.petbased ) or not showNPs then
+        -- 3.3.5: nameplates are not units (no "nameplateN" tokens), so enemies are always
+        -- counted from the combat log (damage-based detection).
+        do
             local db = spec and (spec.myTargetsOnly and myTargets or targets) or targets
 
             for guid, seen in pairs(db) do
@@ -437,7 +337,7 @@ do
                         end
                     end
 
-                    if not excluded and ( spec.damageRange == 0 or ( not guidRanges[ guid ] or guidRanges[ guid ] <= spec.damageRange ) ) then
+                    if not excluded and ( not spec or spec.damageRange == 0 or ( not guidRanges[ guid ] or guidRanges[ guid ] <= spec.damageRange ) ) then
                         count = count + 1
                         counted[ guid ] = true
 
@@ -447,7 +347,7 @@ do
                             stationary = stationary + 1
                         end
 
-                        Hekili.TargetDebug = format("%s    %-12s - %2d - %s %s\n", Hekili.TargetDebug, "dmg", guidRanges[ guid ] or 0, guid, ( moving and "(moving)" or "" ) )
+                        if debugTargets then Hekili.TargetDebug = format("%s    %-12s - %2d - %s %s\n", Hekili.TargetDebug, "dmg", guidRanges[ guid ] or 0, guid, ( moving and "(moving)" or "" ) ) end
                     else
                         counted[ guid ] = false
                     end
@@ -467,7 +367,7 @@ do
                     stationary = stationary + 1
                 end
 
-                Hekili.TargetDebug = format("%s    %-12s - %2d - %s %s\n", Hekili.TargetDebug, "target", 0, targetGUID, ( moving and "(moving)" or "" ) )
+                if debugTargets then Hekili.TargetDebug = format("%s    %-12s - %2d - %s %s\n", Hekili.TargetDebug, "target", 0, targetGUID, ( moving and "(moving)" or "" ) ) end
             else
                 counted[ targetGUID ] = false
             end

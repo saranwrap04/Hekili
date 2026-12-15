@@ -2,7 +2,7 @@
 
 Your next ability, on screen, for every class. **World of Warcraft 3.3.5a** (ChromieCraft / AzerothCore).
 
-**Version 3.3.5-1.2.13** - backport by Saranwrap
+**Version 3.3.5-1.3.0** - backport by Saranwrap
 
 > I am not the original author of this addon. Hekili is made by Hekili and its contributors ([github.com/Hekili/hekili](https://github.com/Hekili/hekili)). This is a backport of its Wrath of the Lich King Classic version to the 3.3.5a client.
 
@@ -14,6 +14,7 @@ Your next ability, on screen, for every class. **World of Warcraft 3.3.5a** (Chr
 - Shows the key each ability is bound to on your action bars
 - AOE recommendations as soon as you hit several enemies
 - Works out of the box, no setup needed
+- Hide Out of Combat: one check box in `/hek` > General, or in the minimap button menu
 - All 10 classes:
 
 | Class | Specializations |
@@ -78,8 +79,18 @@ Each icon shows its keybind. Move the displays with `/hek move`, lock them with 
 - Boss fights are detected from the boss frames.
 - Shaman weapon imbues are read from the weapon tooltip (English client).
 - Shaman options: Chain Lightning on one enemy, Thunderstorm, Fire Nova and Magma Totem.
-- Retail-only options (covenants, nameplate detection, SpellFlash) are hidden.
+- Retail-only options (covenants, nameplate detection, SpellFlash, spell glows) are hidden.
+- Updated built-in priorities replace the old ones at login. If you edited a built-in priority directly, make a copy of it first: copies are kept.
 - SavedVariables: `HekiliDB`.
+
+## Changes in 3.3.5-1.3.0
+
+- Settings: check marks, drop-down text and buttons now show with UI skins and without
+- New: **Hide Out of Combat**, in `/hek` > General and in the minimap button menu
+- Faster: less work per frame and per combat log event, nothing is computed while the displays are hidden
+- Removed code for spells, items and events that do not exist in 3.3.5
+- Priorities updated: Mage (all), Warlock (all), Rogue (both), Hunter (all), Arms, Protection Warrior, Protection Paladin, Frost and Unholy Death Knight, Enhancement
+- Fixed: Lua errors with Shadow Priest, Retribution and Protection Warrior, Death Knight runes, Marksmanship never picked from talents, Viper management off by default
 
 ## Issues
 
