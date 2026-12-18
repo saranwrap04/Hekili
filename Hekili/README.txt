@@ -1,4 +1,4 @@
-HEKILI for WoW 3.3.5a - version 3.3.5-1.3.0
+HEKILI for WoW 3.3.5a - version 3.3.5-1.3.1
 Your next ability, on screen, for every class. Backport by Saranwrap.
 
 I am not the original author of this addon. Hekili is made by Hekili and its contributors
@@ -104,6 +104,15 @@ NOTES FOR 3.3.5
     If you edited a built-in priority directly, make a copy of it first: copies are kept.
 
   Settings are saved in WTF\Account\<ACCOUNT>\SavedVariables\Hekili.lua
+
+
+CHANGES IN 3.3.5-1.3.1
+  - Faster for mana users: a change in mana no longer starts an update every time.
+    In a raid a caster's mana changes many times a second (regeneration, Replenishment,
+    Judgement of Wisdom, Water Shield), which kept the addon updating at its highest
+    rate for the whole fight. Mana now starts an update when it is under 20% or has
+    moved by 5% since the last one; casts, auras and the regular updates still read it.
+  - For even less CPU: /hek > your class > Performance > Limit Update Rate.
 
 
 CHANGES IN 3.3.5-1.3.0

@@ -1399,7 +1399,25 @@ local spell_names = setmetatable( {}, {
 
 local lastPowerUpdate = 0
 
+-- Mana: a caster's mana changes many times a second in a raid (regeneration, Replenishment, Judgement of
+-- Wisdom, Water Shield). An update for every change kept the addon at its highest update rate for the
+-- whole fight. Mana now asks for an update only when it is low (under 20%) or has moved by 5% of the
+-- maximum since the last update it asked for; casts, auras and the regular updates read it anyway.
+local MANA_LOW, MANA_STEP = 0.2, 0.05
+local lastManaForced
+
 local function UNIT_POWER_FREQUENT( event, unit, power )
+    if power == "MANA" then
+        local current, maximum = UnitPower( "player", 0 ), UnitPowerMax( "player", 0 )
+        if maximum and maximum > 0 and current and lastManaForced
+            and current >= maximum * MANA_LOW and abs( current - lastManaForced ) < maximum * MANA_STEP then
+            return
+        end
+        lastManaForced = current
+        Hekili:ForceUpdate( event, true )
+        return
+    end
+
     if power == "FOCUS" and rawget( state, "focus" ) then
         local now = GetTime()
         local elapsed = now - ( state.focus.last_tick or 0 )
